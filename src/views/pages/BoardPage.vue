@@ -53,9 +53,79 @@
             size="small"
             color="primary"
             class="mr-n3"
-            @click="openAddForm(column)"
+            @click="toggleAddForm(column)"
           />
         </div>
+
+        <!-- 内联新建表单 -->
+        <v-card
+          v-show="addStates[column]?.visible"
+          class="pa-5 my-2"
+          elevation="2"
+        >
+          <v-text-field
+            v-if="addStates[column]"
+            v-model="addStates[column].title"
+            color="primary"
+            label="Title"
+            variant="underlined"
+            hide-details
+            placeholder="Input title for this card"
+            :autofocus="addStates[column]?.visible"
+            @keyup.enter="submitAdd(column)"
+            @keyup.esc="closeAddForm(column)"
+          />
+
+          <v-switch
+            v-if="addStates[column]"
+            v-model="addStates[column].asHyperdoc"
+            color="primary"
+            density="compact"
+            hide-details
+            class="mt-2"
+          >
+            <template #label>
+              <v-icon
+                icon="mdi-file-document-edit-outline"
+                size="18"
+                class="mr-2"
+              />
+              <span class="text-body-2">创建为 Hyper 文档</span>
+            </template>
+          </v-switch>
+
+          <v-file-input
+            v-if="addStates[column] && !addStates[column].asHyperdoc"
+            v-model="addStates[column].files"
+            label="添加附件 (可选)"
+            variant="underlined"
+            accept=".pdf,.pptx,.ppt,.docx,.doc,.xlsx,.xls,.md,.txt,.png,.jpg,.jpeg,.gif,.webp,.bmp,.svg"
+            hide-details
+            class="mt-2"
+            clearable
+            prepend-icon="mdi-paperclip"
+          />
+
+          <div class="mt-3 d-flex flex-md-row flex-column">
+            <v-btn
+              class="flex-fill ma-1"
+              size="small"
+              @click="closeAddForm(column)"
+            >
+              Cancel
+            </v-btn>
+            <v-btn
+              class="flex-fill ma-1"
+              size="small"
+              color="primary"
+              :loading="addStates[column]?.submitting"
+              :disabled="!addStates[column]?.title?.trim()"
+              @click="submitAdd(column)"
+            >
+              Add
+            </v-btn>
+          </div>
+        </v-card>
 
         <draggable
           :list="workspaceStore.tilesByColumn[column] || []"
@@ -83,76 +153,6 @@
       </v-col>
     </v-row>
   </v-container>
-
-  <!-- 新建卡片对话框 -->
-  <v-dialog v-model="addDialog" width="520" persistent>
-    <v-card>
-      <v-card-title class="d-flex align-center pa-4">
-        <span class="flex-fill">新建磁贴 · {{ addColumn }}</span>
-        <v-btn icon="mdi-close" variant="text" size="small" @click="closeAddDialog" />
-      </v-card-title>
-      <v-divider />
-      <div class="pa-4">
-        <v-text-field
-          v-model="addTitle"
-          label="标题"
-          variant="underlined"
-          autofocus
-          hide-details
-        />
-
-        <v-textarea
-          v-model="addDescription"
-          label="描述 / 摘要（可选）"
-          variant="underlined"
-          rows="2"
-          auto-grow
-          hide-details
-          class="mt-3"
-        />
-
-        <v-divider class="my-4" />
-
-        <v-switch
-          v-model="addAsHyperdoc"
-          label="✍️ 创建为 Hyper 文档（可在 TipTap 编辑）"
-          color="primary"
-          hide-details
-          density="compact"
-        />
-
-        <v-file-input
-          v-if="!addAsHyperdoc"
-          v-model="addFile"
-          label="附加文件（可选）"
-          variant="underlined"
-          accept=".pdf,.pptx,.ppt,.docx,.doc,.xlsx,.xls,.md,.txt,.png,.jpg,.jpeg,.gif,.webp,.bmp,.svg"
-          hide-details
-          class="mt-3"
-          clearable
-          show-size
-          prepend-icon="mdi-paperclip"
-        />
-        <div v-if="!addAsHyperdoc" class="text-caption text-grey mt-1">
-          支持 PDF / PPT / Word / Excel / Markdown / 图片
-        </div>
-      </div>
-      <v-divider />
-      <v-card-actions class="pa-4">
-        <v-spacer />
-        <v-btn variant="outlined" @click="closeAddDialog">取消</v-btn>
-        <v-btn
-          variant="flat"
-          color="primary"
-          :loading="adding"
-          :disabled="!canAdd"
-          @click="submitAdd"
-        >
-          创建
-        </v-btn>
-      </v-card-actions>
-    </v-card>
-  </v-dialog>
 
   <!-- 编辑卡片对话框 -->
   <v-dialog persistent v-model="editDialog" width="600">
@@ -206,7 +206,8 @@
       <v-card-text>
         确认删除此磁贴？
         <span v-if="cardToDelete?.source" class="text-error d-block mt-2">
-          ⚠️ 关联的本地文件也会被删除
+          <v-icon icon="mdi-alert-outline" size="16" class="mr-1" />
+          关联的本地文件也会被删除
         </span>
       </v-card-text>
       <v-card-actions>
@@ -243,7 +244,7 @@
 <script setup lang="ts">
 import draggable from "vuedraggable";
 import BoardCard from "@/components/BoardCard.vue";
-import { computed, onMounted, ref, watch } from "vue";
+import { onMounted, reactive, ref, watch } from "vue";
 import { useInspirationStore } from "@/stores/inspirationStore";
 import { useSnackbarStore } from "@/stores/snackbarStore";
 import { useWorkspaceStore } from "@/stores/workspaceStore";
@@ -253,54 +254,70 @@ const snackbarStore = useSnackbarStore();
 const inspirationStore = useInspirationStore();
 const workspaceStore = useWorkspaceStore();
 
-// 新建对话框
-const addDialog = ref(false);
-const addColumn = ref("TODO");
-const addTitle = ref("");
-const addDescription = ref("");
-const addAsHyperdoc = ref(false);
-const addFile = ref<File[]>([]);
-const adding = ref(false);
+interface AddState {
+  visible: boolean;
+  title: string;
+  asHyperdoc: boolean;
+  files: File[];
+  submitting: boolean;
+}
 
-const canAdd = computed(() => addTitle.value.trim().length > 0);
+const addStates = reactive<Record<string, AddState>>({});
 
-const openAddForm = (column: string) => {
-  addColumn.value = column;
-  addTitle.value = "";
-  addDescription.value = "";
-  addAsHyperdoc.value = false;
-  addFile.value = [];
-  addDialog.value = true;
+const ensureAddState = (column: string) => {
+  if (!addStates[column]) {
+    addStates[column] = {
+      visible: false,
+      title: "",
+      asHyperdoc: false,
+      files: [],
+      submitting: false,
+    };
+  }
+  return addStates[column];
 };
 
-const closeAddDialog = () => {
-  addDialog.value = false;
+const toggleAddForm = (column: string) => {
+  const s = ensureAddState(column);
+  s.visible = !s.visible;
+  if (s.visible) {
+    s.title = "";
+    s.asHyperdoc = false;
+    s.files = [];
+  }
 };
 
-const submitAdd = async () => {
-  if (!canAdd.value) return;
-  adding.value = true;
+const closeAddForm = (column: string) => {
+  const s = ensureAddState(column);
+  s.visible = false;
+};
+
+const submitAdd = async (column: string) => {
+  const s = ensureAddState(column);
+  const title = s.title.trim();
+  if (!title || s.submitting) return;
+  s.submitting = true;
   try {
-    const title = addTitle.value.trim();
-    const desc = addDescription.value.trim();
-    const file = addFile.value[0];
-
-    if (addAsHyperdoc.value) {
-      await workspaceStore.addHyperdoc(addColumn.value, title, desc);
-      snackbarStore.showSuccessMessage(`Hyper 文档已创建`);
+    const file = s.files[0];
+    if (s.asHyperdoc) {
+      await workspaceStore.addHyperdoc(column, title);
+      snackbarStore.showSuccessMessage("Hyper 文档已创建");
     } else if (file) {
-      await workspaceStore.addFile(addColumn.value, file, title, desc);
-      snackbarStore.showSuccessMessage(`文件已导入`);
+      await workspaceStore.addFile(column, file, title);
+      snackbarStore.showSuccessMessage("文件已导入");
     } else {
-      await workspaceStore.addNote(addColumn.value, title, desc);
-      snackbarStore.showSuccessMessage(`磁贴已创建`);
+      await workspaceStore.addNote(column, title);
+      snackbarStore.showSuccessMessage("磁贴已创建");
     }
-    addDialog.value = false;
+    s.visible = false;
+    s.title = "";
+    s.files = [];
+    s.asHyperdoc = false;
   } catch (e) {
     console.error(e);
     snackbarStore.showErrorMessage(`创建失败: ${String(e)}`);
   } finally {
-    adding.value = false;
+    s.submitting = false;
   }
 };
 
@@ -403,6 +420,7 @@ const importFromInspiration = async () => {
 
 onMounted(async () => {
   await workspaceStore.init();
+  workspaceStore.columns.forEach(ensureAddState);
 });
 </script>
 

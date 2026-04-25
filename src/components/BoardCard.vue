@@ -5,6 +5,16 @@
   >
     <div class="d-flex align-start font-weight-bold text-title">
       <span class="flex-fill">{{ tile.title }}</span>
+      <v-chip
+        v-if="isMissing"
+        color="error"
+        size="x-small"
+        variant="tonal"
+        class="mr-1"
+      >
+        <v-icon icon="mdi-link-off" size="12" class="mr-1" />
+        文件丢失
+      </v-chip>
       <v-menu location="bottom end" transition="slide-x-transition" @click.stop>
         <template #activator="{ props }">
           <v-btn
@@ -40,6 +50,12 @@
       </v-menu>
     </div>
 
+    <!-- 说明 / 摘要 -->
+    <div v-if="tile.description" class="text-content mt-2 text-body-2">
+      {{ tile.description }}
+    </div>
+
+    <!-- 附件区（位于说明之下）-->
     <!-- Hyper 文档 -->
     <div v-if="tile.kind === 'hyperdoc'" class="mt-3">
       <v-card
@@ -104,10 +120,6 @@
       </v-card>
     </div>
 
-    <div v-if="tile.description" class="text-content mt-3 text-body-2">
-      {{ tile.description }}
-    </div>
-
     <!-- 图片放大预览 -->
     <v-dialog v-model="showImageDialog" max-width="800">
       <v-card>
@@ -140,6 +152,8 @@ const router = useRouter();
 const workspaceStore = useWorkspaceStore();
 const showImageDialog = ref(false);
 const blobUrl = ref<string | null>(null);
+
+const isMissing = computed(() => Boolean(workspaceStore.missing[props.tile.id]));
 
 const isImage = computed(
   () =>

@@ -19,8 +19,12 @@ declare global {
         saveTiles: (data: unknown) => Promise<void>;
         importFile: (payload: {
           buffer: Uint8Array;
-          ext: string;
+          originalName: string;
         }) => Promise<{ relPath: string }>;
+        listRootFiles: () => Promise<
+          Array<{ name: string; size: number; mtime: number }>
+        >;
+        fileExists: (relPath: string) => Promise<boolean>;
         readFileBuffer: (relPath: string) => Promise<Uint8Array>;
         readText: (relPath: string) => Promise<string>;
         writeText: (payload: {

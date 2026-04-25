@@ -45,7 +45,6 @@ function createMainWindow() {
 function workspacePaths() {
   return {
     root: workspaceRoot,
-    files: path.join(workspaceRoot, "files"),
     hyperdocs: path.join(workspaceRoot, "hyperdocs"),
     tilesJson: path.join(workspaceRoot, "tiles.json"),
   };
@@ -53,7 +52,7 @@ function workspacePaths() {
 
 async function ensureDirs() {
   const p = workspacePaths();
-  await fs.promises.mkdir(p.files, { recursive: true });
+  await fs.promises.mkdir(p.root, { recursive: true });
   await fs.promises.mkdir(p.hyperdocs, { recursive: true });
 }
 
@@ -64,6 +63,31 @@ function resolveSafe(relPath: string): string {
   }
   return full;
 }
+
+function sanitizeName(name: string): string {
+  return name.replace(/[\\/:*?"<>|]/g, "_").replace(/^\.+/, "") || "untitled";
+}
+
+async function uniqueRootName(originalName: string): Promise<string> {
+  const safe = sanitizeName(originalName);
+  const dot = safe.lastIndexOf(".");
+  const stem = dot > 0 ? safe.slice(0, dot) : safe;
+  const ext = dot > 0 ? safe.slice(dot) : "";
+  let candidate = safe;
+  let i = 1;
+  while (true) {
+    try {
+      await fs.promises.access(path.join(workspaceRoot, candidate));
+    } catch {
+      return candidate;
+    }
+    candidate = `${stem} (${i})${ext}`;
+    i++;
+  }
+}
+
+const ROOT_RESERVED = new Set(["tiles.json"]);
+const ROOT_RESERVED_DIRS = new Set(["hyperdocs"]);
 
 function registerIpcHandlers() {
   ipcMain.handle("app:getInfo", () => ({
@@ -117,17 +141,46 @@ function registerIpcHandlers() {
 
   ipcMain.handle(
     "workspace:importFile",
-    async (_, payload: { buffer: Uint8Array; ext: string }) => {
+    async (_, payload: { buffer: Uint8Array; originalName: string }) => {
       await ensureDirs();
-      const p = workspacePaths();
-      const id = randomUUID();
-      const safeExt = payload.ext.replace(/[^a-zA-Z0-9]/g, "").toLowerCase();
-      const filename = safeExt ? `${id}.${safeExt}` : id;
-      const fullPath = path.join(p.files, filename);
+      const filename = await uniqueRootName(payload.originalName);
+      const fullPath = path.join(workspaceRoot, filename);
       await fs.promises.writeFile(fullPath, Buffer.from(payload.buffer));
-      return { relPath: `files/${filename}` };
+      return { relPath: filename };
     }
   );
+
+  ipcMain.handle("workspace:listRootFiles", async () => {
+    await ensureDirs();
+    const entries = await fs.promises.readdir(workspaceRoot, {
+      withFileTypes: true,
+    });
+    const result: { name: string; size: number; mtime: number }[] = [];
+    for (const entry of entries) {
+      if (!entry.isFile()) continue;
+      if (ROOT_RESERVED.has(entry.name)) continue;
+      if (ROOT_RESERVED_DIRS.has(entry.name)) continue;
+      const stat = await fs.promises.stat(
+        path.join(workspaceRoot, entry.name)
+      );
+      result.push({
+        name: entry.name,
+        size: stat.size,
+        mtime: stat.mtimeMs,
+      });
+    }
+    return result;
+  });
+
+  ipcMain.handle("workspace:fileExists", async (_, relPath: string) => {
+    try {
+      const fullPath = resolveSafe(relPath);
+      await fs.promises.access(fullPath);
+      return true;
+    } catch {
+      return false;
+    }
+  });
 
   ipcMain.handle("workspace:readFileBuffer", async (_, relPath: string) => {
     const fullPath = resolveSafe(relPath);

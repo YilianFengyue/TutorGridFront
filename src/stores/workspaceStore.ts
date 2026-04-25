@@ -108,6 +108,7 @@ export const useWorkspaceStore = defineStore("workspace", {
     root: "" as string,
     columns: [...DEFAULT_COLUMNS],
     tiles: [] as Tile[],
+    missing: {} as Record<string, boolean>,
     loaded: false,
     saveTimer: null as ReturnType<typeof setTimeout> | null,
   }),
@@ -147,12 +148,69 @@ export const useWorkspaceStore = defineStore("workspace", {
           this.tiles = data.tiles;
           this.columns = data.columns?.length ? data.columns : DEFAULT_COLUMNS;
         }
+        await this.reconcile();
         this.loaded = true;
       } catch (e) {
         console.error("[workspaceStore] init failed", e);
         useSnackbarStore().showErrorMessage(`工作区初始化失败: ${String(e)}`);
         this.loaded = true;
       }
+    },
+
+    async reconcile() {
+      const api = getApi();
+      if (!api) return;
+
+      // 1. 列出工作区根目录文件
+      const rootFiles = await api.listRootFiles();
+
+      // 2. 标记 tiles.json 中文件已不存在的磁贴
+      const missing: Record<string, boolean> = {};
+      for (const tile of this.tiles) {
+        if (!tile.source) continue;
+        const exists = await api.fileExists(tile.source.relPath);
+        if (!exists) missing[tile.id] = true;
+      }
+      this.missing = missing;
+
+      // 3. 工作区根目录里的文件，若未对应任何磁贴 → 自动建磁贴
+      const tiledRootNames = new Set(
+        this.tiles
+          .filter(
+            (t) =>
+              t.source?.kind === "file" &&
+              !t.source.relPath.includes("/") &&
+              !t.source.relPath.includes("\\")
+          )
+          .map((t) => t.source!.relPath)
+      );
+      const defaultColumn = this.columns[0] || "TODO";
+      let added = false;
+      for (const f of rootFiles) {
+        if (tiledRootNames.has(f.name)) continue;
+        const ext = pickExt(f.name);
+        const stem = f.name.replace(/\.[^.]+$/, "");
+        const now = Date.now();
+        this.tiles.push({
+          id: genId(),
+          column: defaultColumn,
+          order: this.nextOrder(defaultColumn),
+          title: stem,
+          kind: "file",
+          source: {
+            kind: "file",
+            relPath: f.name,
+            mime: "",
+            ext,
+            originalName: f.name,
+            size: f.size,
+          },
+          createdAt: now,
+          updatedAt: now,
+        });
+        added = true;
+      }
+      if (added) this.scheduleSave();
     },
 
     scheduleSave() {
@@ -165,10 +223,34 @@ export const useWorkspaceStore = defineStore("workspace", {
     async saveNow() {
       const api = getApi();
       if (!api) return;
-      const data: TilesFile = {
-        version: 1,
-        columns: this.columns,
-        tiles: this.tiles,
+      // 显式构造纯对象，避免 Pinia/Vue reactive proxy 走 IPC structuredClone 失败
+      const plainTiles = this.tiles.map((t) => ({
+        id: t.id,
+        column: t.column,
+        order: t.order,
+        title: t.title,
+        description: t.description ?? "",
+        kind: t.kind,
+        source: !t.source
+          ? undefined
+          : t.source.kind === "file"
+          ? {
+              kind: "file" as const,
+              relPath: t.source.relPath,
+              mime: t.source.mime,
+              ext: t.source.ext,
+              originalName: t.source.originalName,
+              size: t.source.size,
+            }
+          : { kind: "hyperdoc" as const, relPath: t.source.relPath },
+        pinned: t.pinned ?? false,
+        createdAt: t.createdAt,
+        updatedAt: t.updatedAt,
+      }));
+      const data = {
+        version: 1 as const,
+        columns: [...this.columns],
+        tiles: plainTiles,
       };
       try {
         await api.saveTiles(data);
@@ -216,13 +298,17 @@ export const useWorkspaceStore = defineStore("workspace", {
       }
       const ext = pickExt(file.name);
       const buffer = new Uint8Array(await file.arrayBuffer());
-      const { relPath } = await api.importFile({ buffer, ext });
+      const { relPath } = await api.importFile({
+        buffer,
+        originalName: file.name,
+      });
       const now = Date.now();
+      const stem = file.name.replace(/\.[^.]+$/, "");
       const tile: Tile = {
         id: genId(),
         column,
         order: this.nextOrder(column),
-        title: title?.trim() || file.name,
+        title: title?.trim() || stem,
         description,
         kind: "file",
         source: {
@@ -230,7 +316,7 @@ export const useWorkspaceStore = defineStore("workspace", {
           relPath,
           mime: file.type || "",
           ext,
-          originalName: file.name,
+          originalName: relPath,
           size: file.size,
         },
         createdAt: now,
@@ -280,7 +366,7 @@ export const useWorkspaceStore = defineStore("workspace", {
       if (idx < 0) return;
       const tile = this.tiles[idx];
       const api = getApi();
-      if (api && tile.source) {
+      if (api && tile.source && !this.missing[id]) {
         try {
           await api.deleteFile(tile.source.relPath);
         } catch (e) {
@@ -293,6 +379,7 @@ export const useWorkspaceStore = defineStore("workspace", {
         }
       }
       this.tiles.splice(idx, 1);
+      delete this.missing[id];
       this.reorderColumn(tile.column);
       this.scheduleSave();
     },

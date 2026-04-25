@@ -12,8 +12,11 @@ const api = {
     loadTiles: () => ipcRenderer.invoke("workspace:loadTiles"),
     saveTiles: (data: unknown) =>
       ipcRenderer.invoke("workspace:saveTiles", data),
-    importFile: (payload: { buffer: Uint8Array; ext: string }) =>
+    importFile: (payload: { buffer: Uint8Array; originalName: string }) =>
       ipcRenderer.invoke("workspace:importFile", payload),
+    listRootFiles: () => ipcRenderer.invoke("workspace:listRootFiles"),
+    fileExists: (relPath: string) =>
+      ipcRenderer.invoke("workspace:fileExists", relPath),
     readFileBuffer: (relPath: string) =>
       ipcRenderer.invoke("workspace:readFileBuffer", relPath),
     readText: (relPath: string) =>

@@ -43,14 +43,13 @@ function createMainWindow() {
 function workspacePaths() {
     return {
         root: workspaceRoot,
-        files: node_path_1.default.join(workspaceRoot, "files"),
         hyperdocs: node_path_1.default.join(workspaceRoot, "hyperdocs"),
         tilesJson: node_path_1.default.join(workspaceRoot, "tiles.json"),
     };
 }
 async function ensureDirs() {
     const p = workspacePaths();
-    await node_fs_1.default.promises.mkdir(p.files, { recursive: true });
+    await node_fs_1.default.promises.mkdir(p.root, { recursive: true });
     await node_fs_1.default.promises.mkdir(p.hyperdocs, { recursive: true });
 }
 function resolveSafe(relPath) {
@@ -60,6 +59,29 @@ function resolveSafe(relPath) {
     }
     return full;
 }
+function sanitizeName(name) {
+    return name.replace(/[\\/:*?"<>|]/g, "_").replace(/^\.+/, "") || "untitled";
+}
+async function uniqueRootName(originalName) {
+    const safe = sanitizeName(originalName);
+    const dot = safe.lastIndexOf(".");
+    const stem = dot > 0 ? safe.slice(0, dot) : safe;
+    const ext = dot > 0 ? safe.slice(dot) : "";
+    let candidate = safe;
+    let i = 1;
+    while (true) {
+        try {
+            await node_fs_1.default.promises.access(node_path_1.default.join(workspaceRoot, candidate));
+        }
+        catch {
+            return candidate;
+        }
+        candidate = `${stem} (${i})${ext}`;
+        i++;
+    }
+}
+const ROOT_RESERVED = new Set(["tiles.json"]);
+const ROOT_RESERVED_DIRS = new Set(["hyperdocs"]);
 function registerIpcHandlers() {
     electron_1.ipcMain.handle("app:getInfo", () => ({
         name: electron_1.app.getName(),
@@ -105,13 +127,42 @@ function registerIpcHandlers() {
     });
     electron_1.ipcMain.handle("workspace:importFile", async (_, payload) => {
         await ensureDirs();
-        const p = workspacePaths();
-        const id = (0, node_crypto_1.randomUUID)();
-        const safeExt = payload.ext.replace(/[^a-zA-Z0-9]/g, "").toLowerCase();
-        const filename = safeExt ? `${id}.${safeExt}` : id;
-        const fullPath = node_path_1.default.join(p.files, filename);
+        const filename = await uniqueRootName(payload.originalName);
+        const fullPath = node_path_1.default.join(workspaceRoot, filename);
         await node_fs_1.default.promises.writeFile(fullPath, Buffer.from(payload.buffer));
-        return { relPath: `files/${filename}` };
+        return { relPath: filename };
+    });
+    electron_1.ipcMain.handle("workspace:listRootFiles", async () => {
+        await ensureDirs();
+        const entries = await node_fs_1.default.promises.readdir(workspaceRoot, {
+            withFileTypes: true,
+        });
+        const result = [];
+        for (const entry of entries) {
+            if (!entry.isFile())
+                continue;
+            if (ROOT_RESERVED.has(entry.name))
+                continue;
+            if (ROOT_RESERVED_DIRS.has(entry.name))
+                continue;
+            const stat = await node_fs_1.default.promises.stat(node_path_1.default.join(workspaceRoot, entry.name));
+            result.push({
+                name: entry.name,
+                size: stat.size,
+                mtime: stat.mtimeMs,
+            });
+        }
+        return result;
+    });
+    electron_1.ipcMain.handle("workspace:fileExists", async (_, relPath) => {
+        try {
+            const fullPath = resolveSafe(relPath);
+            await node_fs_1.default.promises.access(fullPath);
+            return true;
+        }
+        catch {
+            return false;
+        }
     });
     electron_1.ipcMain.handle("workspace:readFileBuffer", async (_, relPath) => {
         const fullPath = resolveSafe(relPath);
