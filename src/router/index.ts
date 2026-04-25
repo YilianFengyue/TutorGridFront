@@ -31,7 +31,7 @@ export const routes = [
       requiresAuth: true,
       layout: "landing",
     },
-    component: () => import("@/views/pages/HyperdocPage.vue"),
+    component: () => import("@/views/document/HyperdocPage.vue"),
   },
   {
     path: "/:pathMatch(.*)*",

@@ -30,6 +30,8 @@
   "dependencies": {
     "@formkit/auto-animate": "^0.7.0",
     "@mdi/font": "7.2.96",
+    "@tiptap/extension-highlight": "2.0.2",
+    "@tiptap/extension-image": "2.0.2",
     "@tiptap/pm": "^2.0.2",
     "@tiptap/starter-kit": "^2.0.2",
     "@tiptap/vue-3": "^2.0.2",
