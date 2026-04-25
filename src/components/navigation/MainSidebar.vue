@@ -38,6 +38,7 @@ const scrollToBottom = () => {
     border="none"
     elevation="1"
     v-model="customizeTheme.mainSidebar"
+    temporary
     id="mainMenu"
   >
     <!-- ---------------------------------------------- -->

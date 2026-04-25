@@ -43,5 +43,18 @@ const customizeTheme = useCustomizeThemeStore();
   height: 100%;
   display: flex;
   flex-direction: column;
+  width: 90%;
+  margin: 0 auto;
+}
+</style>
+
+<style>
+body,
+.v-application {
+  background-image: url('/images/bg1.jpg') !important;
+  background-size: cover !important;
+  background-position: center !important;
+  background-repeat: no-repeat !important;
+  background-attachment: fixed !important;
 }
 </style>

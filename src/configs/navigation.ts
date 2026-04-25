@@ -14,9 +14,14 @@ export default {
           link: "/dashboard",
           icon: "mdi-view-dashboard-outline",
         },
+        {
+          text: "多人协作板",
+          link: "/board",
+          icon: "mdi-draw",
+        },
       ],
     },
-
+    
     {
       text: "Landing",
       items: [

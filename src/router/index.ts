@@ -18,6 +18,22 @@ export const routes = [
     component: () => import("@/views/pages/DashBoard.vue"),
   },
   {
+    path: "/board",
+    meta: {
+      requiresAuth: true,
+      layout: "landing",
+    },
+    component: () => import("@/views/pages/BoardPage.vue"),
+  },
+  {
+    path: "/hyperdoc/:id",
+    meta: {
+      requiresAuth: true,
+      layout: "landing",
+    },
+    component: () => import("@/views/pages/HyperdocPage.vue"),
+  },
+  {
     path: "/:pathMatch(.*)*",
     name: "error",
     component: () =>
