@@ -1,8 +1,7 @@
 <template>
   <v-card
     class="document-editor d-flex flex-column card-shadow"
-    elevation="2"
-    rounded="lg"
+    elevation="0"
   >
     <!-- 工具栏（不参与滚动）-->
     <div v-if="editor" class="editor-toolbar-wrap flex-shrink-0">
@@ -15,9 +14,9 @@
 
     <!-- 内容（独立滚动）-->
     <div class="editor-body flex-fill">
-      <perfect-scrollbar class="editor-scroll">
-        <editor-content :editor="editor" class="editor-content" />
-      </perfect-scrollbar>
+      <div class="editor-scroll">
+        <editor-content :editor="editor" class="editor-content editor-frame" />
+      </div>
     </div>
 
     <v-divider />
@@ -164,63 +163,87 @@ defineExpose({ editor });
   height: 100%;
   min-height: 0;
   overflow: hidden;
-  background: rgb(var(--v-theme-surface));
+  border: 1px solid rgba(30, 41, 59, 0.12);
+  border-radius: 10px;
+  background: #fff;
 }
 
 .card-shadow {
   box-shadow:
-    0 1px 2px rgba(0, 0, 0, 0.04),
-    0 4px 16px rgba(0, 0, 0, 0.06) !important;
+    0 1px 2px rgba(15, 23, 42, 0.06),
+    0 12px 28px rgba(15, 23, 42, 0.08) !important;
 }
 
 .editor-toolbar-wrap {
-  background: rgba(var(--v-theme-surface-variant), 0.4);
-  padding: 4px 6px;
+  background: #fff;
+  border-bottom: 1px solid rgba(30, 41, 59, 0.08);
+  padding: 8px 10px;
 }
 
 // 让 RichEditorMenubar 内部的 perfect-scrollbar 在我们这里看起来融入卡片
 :deep(.menuBar) {
-  padding: 4px 6px !important;
+  padding: 0 !important;
   border: none !important;
   border-radius: 0 !important;
 }
 
 :deep(.menuBar .v-btn) {
-  width: 36px;
-  height: 36px;
-  border-radius: 8px;
+  width: 40px;
+  height: 40px;
+  border-radius: 6px;
+  color: rgba(17, 24, 39, 0.82);
 }
 
 :deep(.menuBar .v-btn--active) {
-  background: rgba(var(--v-theme-primary), 0.1);
+  background: rgba(30, 41, 59, 0.1);
   color: rgb(var(--v-theme-primary));
 }
 
 .editor-body {
   flex: 1 1 auto;
   min-height: 0;
-  background: #fff;
+  background: #fafafa;
+  padding: 28px 30px;
+  overflow: hidden;
 }
 
 .editor-scroll {
   height: 100%;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  padding-right: 8px;
+  scrollbar-gutter: stable;
 }
 
 .editor-content {
-  padding: 32px 56px;
-  max-width: 920px;
+  max-width: 980px;
   margin: 0 auto;
 }
 
+.editor-frame {
+  min-height: 100%;
+  padding: 30px 34px;
+  border: 2px solid #c6ccd6;
+  border-radius: 8px;
+  background: #fff;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.8),
+    0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
 .editor-footer {
-  background: rgba(0, 0, 0, 0.015);
+  min-height: 34px;
+  border-top: 1px solid rgba(30, 41, 59, 0.08);
+  background: #fff;
 }
 
 .editor-content :deep(.ProseMirror) {
   outline: none;
   font-size: 1rem;
   line-height: 1.75;
-  min-height: 50vh;
+  min-height: 100%;
 
   > * + * {
     margin-top: 0.75em;
@@ -259,9 +282,9 @@ defineExpose({ editor });
 
   blockquote {
     border-left: 3px solid rgb(var(--v-theme-primary));
-    padding: 0.4em 1em;
+    padding: 0.45em 1em;
     color: rgba(0, 0, 0, 0.65);
-    background: rgba(var(--v-theme-primary), 0.04);
+    background: rgba(var(--v-theme-primary), 0.045);
     border-radius: 0 6px 6px 0;
   }
 
@@ -305,6 +328,38 @@ defineExpose({ editor });
     max-width: 100%;
     border-radius: 8px;
     margin: 0.6em 0;
+  }
+}
+
+.editor-scroll::-webkit-scrollbar {
+  width: 10px;
+}
+
+.editor-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.editor-scroll::-webkit-scrollbar-thumb {
+  background: rgba(100, 116, 139, 0.38);
+  border: 2px solid #fafafa;
+  border-radius: 999px;
+}
+
+.editor-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(71, 85, 105, 0.55);
+}
+
+@media (max-width: 959px) {
+  .document-editor {
+    height: 72vh;
+  }
+
+  .editor-body {
+    padding: 18px;
+  }
+
+  .editor-frame {
+    padding: 22px 20px;
   }
 }
 </style>

@@ -158,7 +158,7 @@ const items = ref([
 ]);
 </script>
 <template>
-  <perfect-scrollbar class="d-flex align-center menuBar">
+  <div class="d-flex align-center menuBar">
     <template v-for="(item, index) in items">
       <v-divider
         thickness="3"
@@ -183,7 +183,7 @@ const items = ref([
         ></v-tooltip>
       </v-btn>
     </template>
-  </perfect-scrollbar>
+  </div>
   <v-dialog v-model="isImageUploadDialogVisible" max-width="500px" persistent>
     <v-card>
       <v-card-title>
@@ -227,8 +227,23 @@ const items = ref([
 <style lang="scss">
 .menuBar {
   padding: 8px;
-  overflow: auto;
+  overflow-x: auto;
+  overflow-y: hidden;
   border-radius: 12px 12px 0 0;
   border: 1px solid rgba(0, 0, 0, 0.1);
+  scrollbar-gutter: stable;
+}
+
+.menuBar::-webkit-scrollbar {
+  height: 8px;
+}
+
+.menuBar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.menuBar::-webkit-scrollbar-thumb {
+  background: rgba(100, 116, 139, 0.32);
+  border-radius: 999px;
 }
 </style>

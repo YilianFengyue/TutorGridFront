@@ -32,8 +32,8 @@
     <!-- 主体（固定一屏，内部滚） -->
     <div class="hyperdoc-body flex-fill">
       <v-row no-gutters class="h-100">
-        <!-- 主笔记区（左 9 栏，~3/4 屏高度由 body 给定）-->
-        <v-col cols="12" md="9" class="pe-md-3 d-flex flex-column h-100">
+        <!-- 主笔记区（左 9 栏，内部文档独立滚动）-->
+        <v-col cols="12" md="9" class="pe-md-3 d-flex flex-column editor-col">
           <div
             v-if="loading"
             class="d-flex align-center justify-center flex-fill"
@@ -60,8 +60,8 @@
           />
         </v-col>
 
-        <!-- 辅助区（右 3 栏，比左短一点 → 上下留白）-->
-        <v-col cols="12" md="3" class="ps-md-3 h-100 aside-col">
+        <!-- 辅助区（右 3栏，比左栏更短）-->
+        <v-col cols="12" md="3" class="ps-md-3 aside-col">
           <AsidePanel
             :active-agent="activeAgent"
             :selected-card="selectedCard"
@@ -196,12 +196,12 @@ const onAiCommand = (command: string, payload?: any) => {
   height: 100%;
   min-height: 0;
   max-height: 100%;
-  padding: 12px 16px 24px;
+  padding: 14px 18px 24px;
   overflow: hidden;
 }
 
 .hyperdoc-header {
-  margin-bottom: 12px;
+  margin-bottom: 14px;
 }
 
 .title-input :deep(input) {
@@ -215,13 +215,42 @@ const onAiCommand = (command: string, payload?: any) => {
   overflow: hidden;
 }
 
-// 右栏比左栏短一点（视觉留白）
+.editor-col {
+  height: min(76vh, 760px);
+  min-height: 540px;
+}
+
 .aside-col {
-  padding-top: 8px;
-  padding-bottom: 32px;
+  height: min(68vh, 680px);
+  min-height: 460px;
+  padding-top: 10px;
+  padding-bottom: 20px;
 }
 
 .h-100 {
   height: 100%;
+}
+
+@media (max-width: 959px) {
+  .hyperdoc-page {
+    height: auto;
+    max-height: none;
+    overflow: auto;
+  }
+
+  .hyperdoc-body {
+    overflow: visible;
+  }
+
+  .editor-col,
+  .aside-col {
+    height: auto;
+    min-height: 0;
+  }
+
+  .aside-col {
+    padding-top: 16px;
+    padding-bottom: 0;
+  }
 }
 </style>

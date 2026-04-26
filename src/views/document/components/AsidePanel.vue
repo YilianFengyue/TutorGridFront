@@ -1,14 +1,13 @@
 <template>
   <v-card
     class="aside-panel d-flex flex-column card-shadow"
-    elevation="2"
-    rounded="lg"
+    elevation="0"
   >
     <v-tabs
       v-model="activeTab"
       color="primary"
       grow
-      height="56"
+      height="64"
       class="aside-tabs flex-shrink-0"
     >
       <v-tab value="files">
@@ -34,31 +33,29 @@
 
     <v-window v-model="activeTab" class="aside-window flex-fill">
       <!-- 文件列表 Tab -->
-      <v-window-item value="files" class="h-100">
-        <perfect-scrollbar class="aside-scroll">
-          <v-list density="comfortable" lines="two" nav class="px-2 py-2">
+      <v-window-item value="files">
+        <div class="aside-scroll">
+          <v-list
+            density="comfortable"
+            lines="two"
+            nav
+            class="file-list px-2 py-1"
+          >
             <v-list-item
               v-for="tile in fileTiles"
               :key="tile.id"
               :title="tile.title"
               :subtitle="subtitleFor(tile)"
-              rounded="lg"
-              draggable="true"
+              rounded="md"
+              link
               class="file-list-item"
-              @dragstart="onDragStart($event, tile)"
+              @click="$emit('inspectFile', tile)"
             >
               <template #prepend>
                 <v-icon
                   :icon="iconFor(tile)"
                   :color="colorFor(tile)"
                   size="22"
-                />
-              </template>
-              <template #append>
-                <v-icon
-                  icon="mdi-drag-vertical"
-                  size="18"
-                  class="drag-handle text-medium-emphasis"
                 />
               </template>
             </v-list-item>
@@ -72,20 +69,19 @@
             <div>工作区暂无文件</div>
             <div class="mt-1">回到工作区拖入文件即可</div>
           </div>
-        </perfect-scrollbar>
+        </div>
       </v-window-item>
 
       <!-- 节点详情 Tab -->
-      <v-window-item value="card" class="h-100">
-        <perfect-scrollbar class="aside-scroll">
+      <v-window-item value="card">
+        <div class="aside-scroll">
           <div class="px-3 py-3">
             <!-- 活跃 Agent -->
             <v-card
               v-if="activeAgent"
-              variant="tonal"
-              color="warning"
-              rounded="lg"
-              class="pa-3 mb-3"
+              variant="flat"
+              rounded="md"
+              class="aside-info-card aside-info-card--warning pa-3 mb-3"
             >
               <div class="d-flex align-center mb-2">
                 <v-icon icon="mdi-flash" size="18" class="mr-2" />
@@ -116,9 +112,9 @@
             <!-- 选中卡片详情 -->
             <v-card
               v-if="selectedCard"
-              variant="outlined"
-              rounded="lg"
-              class="pa-3 mb-3"
+              variant="flat"
+              rounded="md"
+              class="aside-info-card pa-3 mb-3"
             >
               <div class="d-flex align-center mb-2">
                 <v-icon
@@ -151,7 +147,7 @@
               <div class="mt-1">详情会在这里展示</div>
             </div>
           </div>
-        </perfect-scrollbar>
+        </div>
       </v-window-item>
     </v-window>
   </v-card>
@@ -183,6 +179,7 @@ const props = defineProps<{
 defineEmits<{
   (e: "dismissAgent"): void;
   (e: "clearCard"): void;
+  (e: "inspectFile", tile: Tile): void;
 }>();
 
 const workspaceStore = useWorkspaceStore();
@@ -254,75 +251,8 @@ const subtitleFor = (tile: Tile) => {
   return `${tile.source.ext.toUpperCase()} · ${sizeKb} KB`;
 };
 
-const onDragStart = (e: DragEvent, tile: Tile) => {
-  if (!e.dataTransfer) return;
-  e.dataTransfer.setData(
-    "application/x-metaagent-file",
-    JSON.stringify({
-      tileId: tile.id,
-      title: tile.title,
-      relPath:
-        tile.source?.kind === "file" ? tile.source.relPath : undefined,
-      ext: tile.source?.kind === "file" ? tile.source.ext : undefined,
-    })
-  );
-  e.dataTransfer.effectAllowed = "copy";
-};
 </script>
 
 <style scoped lang="scss">
-.aside-panel {
-  height: 100%;
-  min-height: 0;
-  overflow: hidden;
-  background: rgb(var(--v-theme-surface));
-}
 
-.card-shadow {
-  box-shadow:
-    0 1px 2px rgba(0, 0, 0, 0.04),
-    0 4px 16px rgba(0, 0, 0, 0.06) !important;
-}
-
-.aside-tabs :deep(.v-tab) {
-  text-transform: none;
-  font-size: 0.95rem;
-  font-weight: 500;
-}
-
-.aside-window {
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow: hidden;
-}
-
-.aside-window :deep(.v-window-item),
-.aside-window :deep(.v-window__container) {
-  height: 100%;
-}
-
-.aside-scroll {
-  height: 100%;
-}
-
-.file-list-item {
-  cursor: grab;
-
-  &:active {
-    cursor: grabbing;
-  }
-}
-
-.drag-handle {
-  opacity: 0;
-  transition: opacity 0.15s;
-}
-
-.file-list-item:hover .drag-handle {
-  opacity: 1;
-}
-
-.h-100 {
-  height: 100%;
-}
 </style>
