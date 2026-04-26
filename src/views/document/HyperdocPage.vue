@@ -51,7 +51,6 @@
           </v-card>
           <DocumentEditor
             v-else
-            ref="editorRef"
             v-model="content"
             :save-status="saveStatus"
             class="flex-fill"
@@ -99,7 +98,6 @@ const content = ref("");
 const loading = ref(true);
 const saveStatus = ref<"idle" | "saving" | "saved" | "error">("idle");
 const editorReady = ref(false);
-const editorRef = ref<{ editor: Editor } | null>(null);
 const chatRef = ref<{ open: (text?: string) => void } | null>(null);
 
 let saveTimer: ReturnType<typeof setTimeout> | null = null;
@@ -182,12 +180,9 @@ onBeforeUnmount(() => {
 });
 
 const onAiCommand = (command: string, payload?: any) => {
-  console.log("[AI Command]", command, payload);
   if (command === "send-to-chat") {
     chatRef.value?.open(payload?.selectionText || "");
-    return;
   }
-  snackbarStore.showInfoMessage(`AI 命令「${command}」待 Phase 2 接入后端`);
 };
 </script>
 

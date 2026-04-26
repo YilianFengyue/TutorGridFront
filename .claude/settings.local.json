@@ -1,7 +1,13 @@
 {
   "permissions": {
     "allow": [
-      "Bash(yarn add *)"
+      "Bash(yarn add *)",
+      "Bash(yarn dev *)",
+      "Bash(tasklist)",
+      "Bash(curl -s -o /dev/null -w \"%{http_code}\\\\n\" http://localhost:4399/ --max-time 5)",
+      "Bash(curl -s \"http://localhost:4399/src/views/document/components/DocumentEditor.vue\" --max-time 10)",
+      "Bash(kill %1)",
+      "Bash(pkill -f \"vite --mode dev\")"
     ]
   }
 }
