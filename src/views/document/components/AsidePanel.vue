@@ -27,6 +27,19 @@
         <v-icon icon="mdi-card-text-outline" size="20" class="mr-2" />
         节点详情
       </v-tab>
+      <v-tab value="knowledge">
+        <v-icon icon="mdi-bookshelf" size="20" class="mr-2" />
+        知识库
+        <v-chip
+          v-if="knowledgeStore.files.length"
+          size="x-small"
+          variant="tonal"
+          color="success"
+          class="ml-2"
+        >
+          {{ knowledgeStore.files.length }}
+        </v-chip>
+      </v-tab>
     </v-tabs>
 
     <v-divider />
@@ -47,9 +60,7 @@
               :title="tile.title"
               :subtitle="subtitleFor(tile)"
               rounded="md"
-              link
               class="file-list-item"
-              @click="$emit('inspectFile', tile)"
             >
               <template #prepend>
                 <v-icon
@@ -57,6 +68,32 @@
                   :color="colorFor(tile)"
                   size="22"
                 />
+              </template>
+              <template #append>
+                <v-tooltip location="top" text="加入默认知识库">
+                  <template #activator="{ props: tipProps }">
+                    <v-btn
+                      v-bind="tipProps"
+                      icon="mdi-database-plus-outline"
+                      variant="text"
+                      size="x-small"
+                      color="success"
+                      :loading="!!ingesting[tile.id]"
+                      @click.stop="ingestTile(tile)"
+                    />
+                  </template>
+                </v-tooltip>
+                <v-tooltip location="top" text="查看节点">
+                  <template #activator="{ props: tipProps }">
+                    <v-btn
+                      v-bind="tipProps"
+                      icon="mdi-eye-outline"
+                      variant="text"
+                      size="x-small"
+                      @click.stop="$emit('inspectFile', tile)"
+                    />
+                  </template>
+                </v-tooltip>
               </template>
             </v-list-item>
           </v-list>
@@ -68,6 +105,120 @@
             <v-icon icon="mdi-folder-open-outline" size="32" class="mb-2" />
             <div>工作区暂无文件</div>
             <div class="mt-1">回到工作区拖入文件即可</div>
+          </div>
+        </div>
+      </v-window-item>
+
+      <!-- 知识库 Tab -->
+      <v-window-item value="knowledge">
+        <div class="aside-scroll px-3 py-3">
+          <v-card
+            variant="flat"
+            rounded="md"
+            class="aside-info-card pa-3 mb-3"
+          >
+            <div class="d-flex align-center mb-2">
+              <v-icon
+                icon="mdi-school-outline"
+                size="18"
+                color="success"
+                class="mr-2"
+              />
+              <span class="text-subtitle-2 font-weight-bold flex-fill">
+                {{ knowledgeStore.courseName || "MetaAgent 默认课程" }}
+              </span>
+              <v-btn
+                icon="mdi-refresh"
+                size="x-small"
+                variant="text"
+                :loading="knowledgeStore.loading"
+                @click="ensureCourseAndRefresh"
+              />
+            </div>
+            <div class="text-caption text-medium-emphasis">
+              <span v-if="knowledgeStore.courseId">
+                courseId: {{ knowledgeStore.courseId.slice(0, 12) }}…
+              </span>
+              <span v-else>未初始化（点右上刷新自动建库）</span>
+            </div>
+          </v-card>
+
+          <div class="d-flex align-center mb-2">
+            <v-icon icon="mdi-format-list-bulleted" size="14" class="mr-1" />
+            <span class="text-caption font-weight-medium">已入库文件</span>
+            <v-chip
+              size="x-small"
+              variant="tonal"
+              color="success"
+              class="ml-2"
+            >
+              {{ knowledgeStore.files.length }}
+            </v-chip>
+          </div>
+
+          <v-list density="compact" class="ai-knowledge__list">
+            <v-list-item
+              v-for="file in knowledgeStore.files"
+              :key="file.fileId"
+              :title="file.fileName"
+              :subtitle="fileSubtitle(file)"
+              rounded="md"
+              class="mb-1"
+            >
+              <template #prepend>
+                <v-icon
+                  :icon="iconForExt(file.fileExt)"
+                  size="18"
+                  :color="parseStatusColor(file.parseStatus)"
+                />
+              </template>
+              <template #append>
+                <v-chip
+                  v-if="file.chunkCount && file.chunkCount > 0"
+                  size="x-small"
+                  variant="tonal"
+                  color="success"
+                >
+                  {{ file.chunkCount }} chunks
+                </v-chip>
+                <v-tooltip
+                  v-else-if="file.parseStatus && file.parseStatus !== 'success'"
+                  :text="file.parseError || file.parseStatus"
+                >
+                  <template #activator="{ props: tipProps }">
+                    <v-chip
+                      v-bind="tipProps"
+                      size="x-small"
+                      variant="tonal"
+                      :color="parseStatusColor(file.parseStatus)"
+                    >
+                      {{ parseStatusLabel(file.parseStatus) }}
+                    </v-chip>
+                  </template>
+                </v-tooltip>
+                <v-chip
+                  v-else
+                  size="x-small"
+                  variant="tonal"
+                  color="grey"
+                >
+                  已入库
+                </v-chip>
+              </template>
+            </v-list-item>
+          </v-list>
+
+          <div
+            v-if="knowledgeStore.files.length === 0"
+            class="text-center text-caption text-medium-emphasis py-6"
+          >
+            <v-icon
+              icon="mdi-database-outline"
+              size="32"
+              class="mb-2"
+            />
+            <div>知识库还没有文件</div>
+            <div class="mt-1">在「工作区文件」Tab 点 + 加入</div>
           </div>
         </div>
       </v-window-item>
@@ -154,9 +305,12 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 import { useWorkspaceStore } from "@/stores/workspaceStore";
 import type { Tile } from "@/stores/workspaceStore";
+import { useKnowledgeStore } from "@/stores/knowledgeStore";
+import { useOrchestratorStore } from "@/stores/orchestratorStore";
+import { useSnackbarStore } from "@/stores/snackbarStore";
 
 interface ActiveAgent {
   title: string;
@@ -183,11 +337,133 @@ defineEmits<{
 }>();
 
 const workspaceStore = useWorkspaceStore();
-const activeTab = ref<"files" | "card">("files");
+const knowledgeStore = useKnowledgeStore();
+const orchestratorStore = useOrchestratorStore();
+const snackbarStore = useSnackbarStore();
+const activeTab = ref<"files" | "card" | "knowledge">("files");
+const ingesting = ref<Record<string, boolean>>({});
 
 const fileTiles = computed(() =>
   workspaceStore.tiles.filter((t) => t.kind === "file")
 );
+
+onMounted(async () => {
+  if (orchestratorStore.isLive && knowledgeStore.courseId) {
+    knowledgeStore.refreshFiles().catch(() => undefined);
+  }
+});
+
+const ensureCourseAndRefresh = async () => {
+  if (!orchestratorStore.isLive) {
+    snackbarStore.showErrorMessage("后端未连接，无法访问知识库");
+    return;
+  }
+  try {
+    await knowledgeStore.ensureDefaultCourse();
+    await knowledgeStore.refreshFiles();
+    snackbarStore.showSuccessMessage("知识库已就绪");
+  } catch (e) {
+    snackbarStore.showErrorMessage(`知识库初始化失败：${(e as Error).message}`);
+  }
+};
+
+const ingestTile = async (tile: Tile) => {
+  if (!orchestratorStore.isLive) {
+    snackbarStore.showErrorMessage("后端未连接");
+    return;
+  }
+  if (tile.source?.kind !== "file") return;
+  const root = workspaceStore.root;
+  if (!root) {
+    snackbarStore.showErrorMessage("工作区路径未就绪");
+    return;
+  }
+  ingesting.value[tile.id] = true;
+  try {
+    const sep = root.includes("/") ? "/" : "\\";
+    const absolutePath = root.endsWith(sep)
+      ? root + tile.source.relPath
+      : root + sep + tile.source.relPath;
+    const res: any = await knowledgeStore.ingestFile({
+      absolutePath,
+      fileName: tile.source.originalName || tile.title,
+    });
+    const chunks = res?.chunkCount || res?.chunks || 0;
+    const status = res?.status || "success";
+    if (status === "success") {
+      snackbarStore.showSuccessMessage(
+        `已入库：${tile.title}${chunks ? ` · ${chunks} chunks` : ""}`
+      );
+    } else {
+      snackbarStore.showErrorMessage(
+        `入库失败：${tile.title}${res?.parseError ? `（${res.parseError}）` : ""}`
+      );
+    }
+  } catch (e) {
+    snackbarStore.showErrorMessage(`入库失败：${(e as Error).message}`);
+  } finally {
+    ingesting.value[tile.id] = false;
+  }
+};
+
+const fileSubtitle = (file: { fileExt?: string; createdAt?: string }) => {
+  const parts: string[] = [];
+  if (file.fileExt) parts.push(file.fileExt.toUpperCase());
+  if (file.createdAt) parts.push(file.createdAt.slice(5, 16).replace("T", " "));
+  return parts.join(" · ") || "已入库";
+};
+
+const parseStatusColor = (status?: string) => {
+  switch (status) {
+    case "success":
+      return "success";
+    case "failed":
+    case "error":
+      return "error";
+    case "processing":
+    case "pending":
+      return "warning";
+    default:
+      return "success";
+  }
+};
+
+const parseStatusLabel = (status?: string) => {
+  switch (status) {
+    case "failed":
+    case "error":
+      return "解析失败";
+    case "processing":
+      return "处理中";
+    case "pending":
+      return "排队中";
+    default:
+      return status || "未知";
+  }
+};
+
+const iconForExt = (ext?: string) => {
+  switch ((ext || "").toLowerCase().replace(".", "")) {
+    case "pdf":
+      return "mdi-file-pdf-box";
+    case "pptx":
+    case "ppt":
+      return "mdi-file-powerpoint-box";
+    case "docx":
+    case "doc":
+      return "mdi-file-word-box";
+    case "md":
+      return "mdi-language-markdown";
+    case "txt":
+      return "mdi-text-box-outline";
+    case "png":
+    case "jpg":
+    case "jpeg":
+      return "mdi-image-outline";
+    default:
+      return "mdi-file-document-outline";
+  }
+};
 
 watch(
   () => [props.activeAgent, props.selectedCard],

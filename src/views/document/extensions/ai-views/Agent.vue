@@ -115,16 +115,19 @@
       </div>
     </v-card>
 
-    <v-alert
+    <v-card
       v-if="finalAnswer"
-      density="compact"
-      variant="tonal"
+      variant="flat"
+      rounded="md"
       color="success"
-      class="mb-2"
+      class="ai-agent__final pa-3 mb-3"
     >
-      <div class="text-caption font-weight-medium mb-1">最终结论</div>
-      <div class="text-body-2">{{ finalAnswer }}</div>
-    </v-alert>
+      <div class="d-flex align-center mb-2">
+        <v-icon icon="mdi-flag-checkered" size="18" class="mr-2" />
+        <span class="text-subtitle-2 font-weight-bold">最终结论</span>
+      </div>
+      <div class="text-body-1 ai-agent__final-text">{{ finalAnswer }}</div>
+    </v-card>
 
     <div v-if="artifacts.length > 0" class="ai-agent__artifacts">
       <v-divider class="mb-2" />
@@ -142,9 +145,24 @@
           :title="art.title || basename(art.path)"
           :subtitle="art.summary || art.path"
           rounded="md"
+          class="ai-agent__artifact-item"
+          @click="openArtifact(art)"
         >
           <template #prepend>
             <v-icon :icon="iconForPath(art.path)" size="18" />
+          </template>
+          <template #append>
+            <v-tooltip location="top" text="用系统默认应用打开">
+              <template #activator="{ props: tipProps }">
+                <v-btn
+                  v-bind="tipProps"
+                  icon="mdi-open-in-new"
+                  size="x-small"
+                  variant="text"
+                  @click.stop="openArtifact(art)"
+                />
+              </template>
+            </v-tooltip>
           </template>
         </v-list-item>
       </v-list>
@@ -161,6 +179,9 @@ import type {
   AgentPhaseEvent,
   AgentUserState,
 } from "../ai-block-types";
+import { useOrchestratorStore } from "@/stores/orchestratorStore";
+import { useSnackbarStore } from "@/stores/snackbarStore";
+import { useWorkspaceStore } from "@/stores/workspaceStore";
 
 const props = defineProps<{
   node: ProsemirrorNode;
@@ -168,6 +189,10 @@ const props = defineProps<{
   deleteNode: () => void;
   selected?: boolean;
 }>();
+
+const orchestratorStore = useOrchestratorStore();
+const snackbarStore = useSnackbarStore();
+const workspaceStore = useWorkspaceStore();
 
 const data = computed<AgentData>(() => (props.node.attrs?.data as AgentData) || {});
 const userState = computed<AgentUserState>(
@@ -247,29 +272,67 @@ const writeUserState = (next: AgentUserState) => {
 
 const onDraftChange = (val: string) => writeUserState({ draft: val });
 
-const submitAwait = () => {
+const submitAwait = async () => {
   const v = draft.value.trim();
   if (!v) return;
   writeUserState({ submitted: v, draft: "" });
+  const replyEvent: AgentPhaseEvent = {
+    phase: "awaiting_user",
+    message: `用户回复：${v}`,
+    timestamp: Date.now(),
+  };
   const newData: AgentData = {
     ...data.value,
     awaitingPrompt: "",
-    history: [
-      ...history.value,
-      {
-        phase: "awaiting_user",
-        message: `用户回复：${v}`,
-        timestamp: Date.now(),
-      },
-    ],
+    history: [...history.value, replyEvent],
     currentPhase: "planning",
   };
   props.updateAttributes({ data: newData });
+
+  if (sessionId.value && orchestratorStore.isLive) {
+    try {
+      await orchestratorStore.sessionInput({
+        sessionId: sessionId.value,
+        intent: "reply",
+        text: v,
+      });
+    } catch (e) {
+      snackbarStore.showErrorMessage(`发送回复失败：${(e as Error).message}`);
+    }
+  }
 };
 
-const cancelAwait = () => writeUserState({ draft: "" });
+const cancelAwait = async () => {
+  writeUserState({ draft: "" });
+  if (sessionId.value && orchestratorStore.isLive && data.value.awaitingPrompt) {
+    try {
+      await orchestratorStore.sessionInput({
+        sessionId: sessionId.value,
+        intent: "interrupt",
+        text: "用户取消等待",
+      });
+    } catch {
+      /* ignore — local cancel still applies */
+    }
+  }
+};
 
 const basename = (p: string) => p.split(/[\\/]/).pop() || p;
+
+const openArtifact = async (art: AgentArtifact) => {
+  if (!art.path) return;
+  const root = workspaceStore.root || "";
+  let rel = art.path;
+  // Strip workspace root prefix if absolute path was returned
+  if (root && (art.path.startsWith(root + "\\") || art.path.startsWith(root + "/"))) {
+    rel = art.path.slice(root.length + 1);
+  }
+  try {
+    await workspaceStore.openExternal(rel);
+  } catch (e) {
+    snackbarStore.showErrorMessage(`无法打开：${(e as Error).message}`);
+  }
+};
 
 const iconForPath = (p: string) => {
   const ext = p.split(".").pop()?.toLowerCase() || "";
@@ -328,5 +391,19 @@ const iconForPath = (p: string) => {
 .ai-agent__artifact-list {
   background: transparent;
   padding: 0;
+}
+
+.ai-agent__artifact-item {
+  cursor: pointer;
+}
+
+.ai-agent__final {
+  border: 1px solid rgba(var(--v-theme-success), 0.4);
+}
+
+.ai-agent__final-text {
+  white-space: pre-wrap;
+  word-break: break-word;
+  line-height: 1.7;
 }
 </style>

@@ -6,7 +6,7 @@ import AuthRoutes from "./auth.routes";
 export const routes = [
   {
     path: "/",
-    redirect: "/dashboard",
+    redirect: "/board",
     meta: {},
   } as any,
   {

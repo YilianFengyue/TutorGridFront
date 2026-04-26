@@ -31,6 +31,12 @@
       :update-attributes="updateAttributes"
       :delete-node="deleteNode"
     />
+    <Citation
+      v-else-if="node.attrs.kind === 'citation'"
+      :node="node"
+      :update-attributes="updateAttributes"
+      :delete-node="deleteNode"
+    />
     <UnknownBlock v-else :node="node" :delete-node="deleteNode" />
   </node-view-wrapper>
 </template>
@@ -42,6 +48,7 @@ import TextBlock from "./Text.vue";
 import Quiz from "./Quiz.vue";
 import Flashcard from "./Flashcard.vue";
 import Agent from "./Agent.vue";
+import Citation from "./Citation.vue";
 import UnknownBlock from "./UnknownBlock.vue";
 
 defineProps(nodeViewProps);

@@ -3,7 +3,27 @@ export type AiBlockKind =
   | "text"
   | "quiz"
   | "flashcard"
-  | "agent";
+  | "agent"
+  | "citation";
+
+export interface CitationChunk {
+  chunkId?: string;
+  fileId?: string;
+  fileName?: string;
+  content: string;
+  sourcePage?: number;
+  sourceSection?: string;
+  score?: number;
+}
+
+export interface CitationData {
+  question?: string;
+  answer?: string;
+  answerHtml?: string;
+  courseId?: string;
+  courseName?: string;
+  chunks?: CitationChunk[];
+}
 
 export type AiBlockOriginCommand =
   | "explain-selection"

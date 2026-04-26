@@ -38,6 +38,12 @@ export interface HyperdocSource {
 
 export type TileSource = FileSource | HyperdocSource;
 
+export interface TileMetadata {
+  sessionId?: string;
+  courseId?: string;
+  [key: string]: any;
+}
+
 export interface Tile {
   id: string;
   column: string;
@@ -47,6 +53,7 @@ export interface Tile {
   kind: TileKind;
   source?: TileSource;
   pinned?: boolean;
+  metadata?: TileMetadata;
   createdAt: number;
   updatedAt: number;
 }
@@ -244,6 +251,7 @@ export const useWorkspaceStore = defineStore("workspace", {
             }
           : { kind: "hyperdoc" as const, relPath: t.source.relPath },
         pinned: t.pinned ?? false,
+        metadata: t.metadata ? { ...t.metadata } : undefined,
         createdAt: t.createdAt,
         updatedAt: t.updatedAt,
       }));
@@ -358,6 +366,14 @@ export const useWorkspaceStore = defineStore("workspace", {
       const tile = this.findTile(id);
       if (!tile) return;
       Object.assign(tile, patch, { updatedAt: Date.now() });
+      this.scheduleSave();
+    },
+
+    async setTileMetadata(id: string, patch: Partial<TileMetadata>) {
+      const tile = this.findTile(id);
+      if (!tile) return;
+      tile.metadata = { ...(tile.metadata || {}), ...patch };
+      tile.updatedAt = Date.now();
       this.scheduleSave();
     },
 

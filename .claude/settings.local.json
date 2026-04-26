@@ -7,7 +7,11 @@
       "Bash(curl -s -o /dev/null -w \"%{http_code}\\\\n\" http://localhost:4399/ --max-time 5)",
       "Bash(curl -s \"http://localhost:4399/src/views/document/components/DocumentEditor.vue\" --max-time 10)",
       "Bash(kill %1)",
-      "Bash(pkill -f \"vite --mode dev\")"
+      "Bash(pkill -f \"vite --mode dev\")",
+      "Bash(curl -s -o /dev/null -w \"%{http_code}\" --max-time 2 http://localhost:4399/)",
+      "Bash(curl -s -o /dev/null -w \"%{http_code}\\\\n\" http://localhost:4399/ --max-time 3)",
+      "Bash(curl -s -X POST http://localhost:4399/__exit)",
+      "Bash(pkill -f \"node .*vite\")"
     ]
   }
 }

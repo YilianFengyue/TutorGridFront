@@ -25,7 +25,9 @@
       rounded
     />
 
-    <div class="ai-placeholder__skeleton mt-3">
+    <div v-if="streamText" class="ai-placeholder__stream mt-3">{{ streamText }}<span class="ai-placeholder__caret">▍</span></div>
+
+    <div v-else class="ai-placeholder__skeleton mt-3">
       <div class="ai-placeholder__bar" style="width: 92%" />
       <div class="ai-placeholder__bar" style="width: 78%" />
       <div class="ai-placeholder__bar" style="width: 64%" />
@@ -49,6 +51,11 @@ const label = computed(() => {
   const cmd = props.node.attrs?.command;
   return PLACEHOLDER_LABELS[cmd] || "AI 思考中";
 });
+
+const streamText = computed(() => {
+  const s = props.node.attrs?.data?.stream;
+  return typeof s === "string" && s.length > 0 ? s : "";
+});
 </script>
 
 <style scoped lang="scss">
@@ -63,6 +70,29 @@ const label = computed(() => {
 
 .ai-placeholder__icon {
   animation: ai-placeholder-pulse 1.6s ease-in-out infinite;
+}
+
+.ai-placeholder__stream {
+  font-size: 0.95rem;
+  line-height: 1.7;
+  color: rgba(0, 0, 0, 0.85);
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+.ai-placeholder__caret {
+  display: inline-block;
+  margin-left: 2px;
+  color: rgb(var(--v-theme-primary));
+  animation: ai-placeholder-caret 0.8s steps(2, start) infinite;
+}
+
+@keyframes ai-placeholder-caret {
+  to {
+    visibility: hidden;
+  }
 }
 
 .ai-placeholder__skeleton {
